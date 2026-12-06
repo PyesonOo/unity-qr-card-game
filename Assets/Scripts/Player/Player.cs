@@ -24,6 +24,9 @@ public class Player : MonoBehaviour
     public TMP_Text currentCardText;
 
     public TMP_Text manaText;
+    public TextMeshProUGUI shieldStatusText;
+    public TextMeshProUGUI manaBoostText;
+    public TextMeshProUGUI attackBoostText;
 
  private void Awake()
 {
@@ -44,6 +47,8 @@ private void Start()
     SetCurrentCard("TEST");
 
     UpdateManaText();
+    UpdateShieldText();
+    UpdatePowerTexts();
 
     Debug.Log("4");
 }
@@ -58,6 +63,55 @@ public void UpdateManaText()
 
     manaText.text = "Mana: " + currentMana + " / " + maxMana;
 }
+public void UpdateShieldText()
+{
+    if (shieldStatusText == null)
+    {
+        Debug.LogWarning("shieldStatusText ist NULL!");
+        return;
+    }
+
+    if (hasActiveShield)
+        shieldStatusText.text = "Energieschild: Aktiv";
+
+    shieldStatusText.gameObject.SetActive(hasActiveShield);
+}
+
+public void UpdatePowerTexts()
+{
+    if (manaBoostText != null)
+    {
+        manaBoostText.text = "Mana Boost: +" + bonusManaPerTurn + " pro Runde";
+        manaBoostText.gameObject.SetActive(bonusManaPerTurn != 0);
+    }
+    else
+    {
+        Debug.LogWarning("manaBoostText ist NULL!");
+    }
+
+    if (attackBoostText != null)
+    {
+        attackBoostText.text = "Attack Boost: +" + bonusAttackDamage + " Schaden";
+        attackBoostText.gameObject.SetActive(bonusAttackDamage != 0);
+    }
+    else
+    {
+        Debug.LogWarning("attackBoostText ist NULL!");
+    }
+}
+
+public void ResetCombatEffects()
+{
+    bonusManaPerTurn = 0;
+    bonusAttackDamage = 0;
+    hasActiveShield = false;
+    shieldWeakBlockPercent = 0;
+    shieldStrongBlockPercent = 0;
+
+    UpdatePowerTexts();
+    UpdateShieldText();
+}
+
 public void SetCurrentCard(string cardName)
 {
     Debug.Log("SetCurrentCard: " + cardName);
@@ -98,6 +152,7 @@ public void TakeEnemyAttack(int damage, bool isStrongAttack)
     hasActiveShield = false;
     shieldWeakBlockPercent = 0;
     shieldStrongBlockPercent = 0;
+    UpdateShieldText();
 
     Debug.Log(attackType + ". Ursprünglicher Schaden: " + damage +
         ". Blockwert: " + blockPercent +

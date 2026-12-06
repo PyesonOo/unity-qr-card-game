@@ -13,9 +13,46 @@ public class QRScanner : MonoBehaviour
     private WebCamTexture camTexture;
     private BarcodeReader reader;
     private float noCardTime = 0f;
+    private bool hasStarted;
+
     void Start()
     {
         Debug.Log("Start wurde aufgerufen");
+        hasStarted = true;
+        InitializeCamera();
+    }
+
+    private void OnEnable()
+    {
+        // Beim ersten Aktivieren übernimmt Start() die Initialisierung.
+        if (hasStarted)
+            InitializeCamera();
+    }
+
+    private void InitializeCamera()
+    {
+        if (!isActiveAndEnabled || camTexture != null)
+            return;
+
+        if (cameraView == null || qrText == null)
+        {
+            Debug.LogWarning("QRScanner: Kamera-UI oder QR-Text fehlt.");
+            return;
+        }
+
+        try
+        {
+            InitializeCameraInternal();
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogException(e);
+            ReleaseCamera();
+        }
+    }
+
+    private void InitializeCameraInternal()
+    {
 
         WebCamDevice[] devices = WebCamTexture.devices;
 
@@ -77,8 +114,51 @@ public class QRScanner : MonoBehaviour
 
     }
 
+    private void ReleaseCamera()
+    {
+        var texture = camTexture;
+        camTexture = null;
+        reader = null;
+
+        if (texture == null)
+            return;
+
+        if (cameraView != null && cameraView.texture == texture)
+            cameraView.texture = null;
+
+        try
+        {
+            if (texture.isPlaying)
+                texture.Stop();
+        }
+        catch (System.Exception e)
+        {
+            Debug.LogException(e);
+        }
+        finally
+        {
+            Destroy(texture);
+        }
+    }
+
+    private void OnDisable()
+    {
+        ReleaseCamera();
+    }
+
+    private void OnDestroy()
+    {
+        ReleaseCamera();
+    }
+
     void Update()
     {
+        // Abhängigkeiten können während der Initialisierung vorübergehend fehlen.
+        // Den Frame ohne wiederholte Warnmeldungen überspringen.
+        var cardManager = AttackCardManager.Instance;
+        if (reader == null || cardManager == null || cameraView == null || qrText == null)
+            return;
+
         if (camTexture == null)
             return;
 
@@ -98,11 +178,18 @@ public class QRScanner : MonoBehaviour
         try
         {
             
-            var result = reader.Decode(
-                camTexture.GetPixels32(),
-                camTexture.width,
-                camTexture.height
-            );
+            Result result = null;
+            // Kamerafehler und Fehler der Kartenverarbeitung nicht als
+            // erwartbare Decoder-Ausnahmen behandeln.
+            var pixels = camTexture.GetPixels32();
+            try
+            {
+                result = reader.Decode(pixels, camTexture.width, camTexture.height);
+            }
+            catch (ZXing.ReaderException)
+            {
+                // Kein lesbarer Code: wie einen Scan ohne Treffer behandeln.
+            }
 
             if (result != null)
 {
@@ -113,7 +200,7 @@ public class QRScanner : MonoBehaviour
     qrText.gameObject.SetActive(true);
     qrText.text = "Karte erkannt:\n" + result.Text;
 
-    AttackCardManager.Instance.ReceiveCard(result.Text.Trim());
+    cardManager.ReceiveCard(result.Text.Trim());
 }
 else
 {
@@ -121,13 +208,13 @@ else
 
     if (noCardTime >= 1.0f)
     {
-        AttackCardManager.Instance.ResetLastScannedCard();
+        cardManager.ResetLastScannedCard();
     }
 }
         }
         catch (System.Exception e)
         {
-            Debug.LogError("Fehler beim Scannen: " + e.Message);
+            Debug.LogException(e);
         }
     }
 }

@@ -16,6 +16,18 @@ public class BattleManager : MonoBehaviour
         Instance = this;
     }
 
+    private void Start()
+    {
+        if (Player.Instance != null)
+        {
+            Player.Instance.ResetCombatEffects();
+        }
+        else
+        {
+            Debug.LogWarning("Kampfeffekte konnten nicht zurückgesetzt werden: Player.Instance ist null.");
+        }
+    }
+
     public bool IsPlayerTurn()
     {
         return !IsBattleOver && playerTurn;

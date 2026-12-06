@@ -210,6 +210,7 @@ Debug.Log("Player.SetCurrentCard wurde aufgerufen.");
         }
 
         Player.Instance.UpdateManaText();
+        Player.Instance.UpdatePowerTexts();
 
         if (Player.Instance.currentMana == 0 &&
             BattleManager.Instance != null && !BattleManager.Instance.IsBattleOver)
