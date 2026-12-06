@@ -10,6 +10,7 @@ public class BattleManager : MonoBehaviour
 
     public bool playerTurn = true;
     public UnityEngine.UI.Button endTurnButton;
+    public TMPro.TMP_Text turnStatusText;
 
     private void Awake()
     {
@@ -25,6 +26,39 @@ public class BattleManager : MonoBehaviour
         else
         {
             Debug.LogWarning("Kampfeffekte konnten nicht zurückgesetzt werden: Player.Instance ist null.");
+        }
+
+        UpdateTurnStatusText();
+    }
+
+    public void UpdateTurnStatusText()
+    {
+        if (endTurnButton != null)
+            endTurnButton.interactable = IsPlayerTurn();
+
+        if (turnStatusText == null)
+            return;
+
+        // A finished battle always takes priority over the turn flag.
+        if (State == BattleState.Won)
+        {
+            turnStatusText.text = "Kampf gewonnen!";
+            turnStatusText.color = new Color32(0xEA, 0xC6, 0x5C, 0xFF);
+        }
+        else if (State == BattleState.Lost)
+        {
+            turnStatusText.text = "Kampf verloren!";
+            turnStatusText.color = new Color32(0xEF, 0x77, 0x77, 0xFF);
+        }
+        else if (playerTurn)
+        {
+            turnStatusText.text = "Du bist am Zug";
+            turnStatusText.color = new Color32(0x81, 0xD4, 0x9E, 0xFF);
+        }
+        else
+        {
+            turnStatusText.text = "Gegner ist am Zug";
+            turnStatusText.color = new Color32(0xF1, 0xAD, 0x68, 0xFF);
         }
     }
 
@@ -43,6 +77,7 @@ public class BattleManager : MonoBehaviour
         if (endTurnButton != null)
             endTurnButton.interactable = false;
 
+        UpdateTurnStatusText();
         Debug.Log(result == BattleState.Won ? "Sieg!" : "Niederlage!");
     }
 
@@ -63,6 +98,7 @@ public class BattleManager : MonoBehaviour
     endTurnButton.interactable = false;
 }
 
+        UpdateTurnStatusText();
         if (Enemy.Instance != null && !Enemy.Instance.isDead)
         {
             Enemy.Instance.StartCoroutine(
@@ -85,6 +121,7 @@ public void StartPlayerTurn()
     endTurnButton.interactable = true;
 }
 
+    UpdateTurnStatusText();
     if (Player.Instance != null)
     {
         Player.Instance.currentMana += Player.Instance.maxMana + Player.Instance.bonusManaPerTurn;

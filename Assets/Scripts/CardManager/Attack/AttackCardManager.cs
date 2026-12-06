@@ -14,11 +14,43 @@ public class AttackCardManager : MonoBehaviour
 
     public TMP_Text attackCardText;
     public bool isDead = false;
+    private bool hasPlayedCardInfo;
 
     private void Awake()
     {
         Instance = this;
         Debug.Log("AttackCardManager gestartet");
+    }
+
+    private void Start()
+    {
+        // Do not overwrite a card already played by another component during Start.
+        if (!hasPlayedCardInfo)
+            UpdateCardInfo();
+    }
+
+    // The existing Inspector references remain on Player and this manager.
+    // Call only after a card has passed validation and applied its effect.
+    public void UpdateCardInfo(string cardName = null, string cardType = null,
+        string details = null, int manaCost = 0)
+    {
+        bool hasCard = !string.IsNullOrEmpty(cardName);
+        if (hasCard)
+            hasPlayedCardInfo = true;
+
+        if (Player.Instance != null && Player.Instance.currentCardText != null)
+        {
+            Player.Instance.currentCardText.text = hasCard
+                ? cardName + "\nTyp: " + cardType
+                : "Noch keine Karte gespielt";
+        }
+
+        if (attackCardText != null)
+        {
+            attackCardText.text = hasCard
+                ? details + "\nMana-Kosten: " + manaCost
+                : string.Empty;
+        }
     }
 
     public void ReceiveCard(string cardId)
@@ -123,36 +155,16 @@ Debug.Log(
 
        if (Enemy.Instance != null)
 {
+    int lifeBeforeAttack = Enemy.Instance.currentLife;
     Enemy.Instance.TakeDamage(attackValue);
-  
+    // Report actual life lost, including boosts and limited by remaining life.
+    int damageDealt = Mathf.Max(0, lifeBeforeAttack - Enemy.Instance.currentLife);
+    UpdateCardInfo(card.name, "Angriff", "Schaden: " + damageDealt, card.manaCost);
 }
 else
 {
     Debug.LogError("Enemy.Instance ist NULL!");
 }
-
-        // Player informieren
-        if (Player.Instance == null)
-        {
-            Debug.LogError("Player.Instance ist NULL!");
-        }
-        else
-        {
-            Debug.Log("Player gefunden.");
-            Debug.Log("Rufe Player.SetCurrentCard auf...");
-
-Player.Instance.SetCurrentCard(card.name);
-
-Debug.Log("Player.SetCurrentCard wurde aufgerufen.");
-        }
-
-        if (attackCardText != null)
-        {
-            attackCardText.text =
-            "Karte: " + currentAttackCard +
-            "\nAngriff: " + attackValue +
-            "\nGesammelt: " + collectedCards.Count;
-        }
 
         Debug.Log("Angriffskarte gespeichert: " + cardId);
 
@@ -211,6 +223,11 @@ Debug.Log("Player.SetCurrentCard wurde aufgerufen.");
 
         Player.Instance.UpdateManaText();
         Player.Instance.UpdatePowerTexts();
+
+        string bonusDetails = card.powerType == PowerType.ManaBoost
+            ? "Bonus: +" + card.powerValue + " Mana pro Runde"
+            : "Bonus: +" + card.powerValue + " Angriffsschaden";
+        UpdateCardInfo(card.name, "Power", bonusDetails, card.manaCost);
 
         if (Player.Instance.currentMana == 0 &&
             BattleManager.Instance != null && !BattleManager.Instance.IsBattleOver)

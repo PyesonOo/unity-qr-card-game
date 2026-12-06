@@ -20,6 +20,7 @@ public class Player : MonoBehaviour
     public int shieldStrongBlockPercent = 0;
 
     public Slider lifeBar;
+    public TMP_Text playerHealthValueText;
 
     public TMP_Text currentCardText;
 
@@ -38,13 +39,11 @@ public class Player : MonoBehaviour
 private void Start()
 {
     Debug.Log("1");
-    lifeBar.maxValue = maxLife;
+    UpdateHealthDisplay();
 
     Debug.Log("2");
-    lifeBar.value = currentLife;
 
     Debug.Log("3");
-    SetCurrentCard("TEST");
 
     UpdateManaText();
     UpdateShieldText();
@@ -61,7 +60,28 @@ public void UpdateManaText()
         return;
     }
 
-    manaText.text = "Mana: " + currentMana + " / " + maxMana;
+    int regeneration = maxMana + bonusManaPerTurn;
+    string regenerationSign = regeneration >= 0 ? "+" : string.Empty;
+    // Keep even large values on one line within the existing header text area.
+    // These are runtime presentation settings; the scene is left unchanged.
+    manaText.enableAutoSizing = true;
+    manaText.fontSizeMin = 32f;
+    manaText.fontSizeMax = 40f;
+    manaText.textWrappingMode = TextWrappingModes.NoWrap;
+    manaText.text = "Mana: " + currentMana + " (" + regenerationSign +
+        regeneration + " pro Runde)";
+}
+
+public void UpdateHealthDisplay()
+{
+    if (lifeBar != null)
+    {
+        lifeBar.maxValue = maxLife;
+        lifeBar.value = currentLife;
+    }
+
+    if (playerHealthValueText != null)
+        playerHealthValueText.text = currentLife + " / " + maxLife + " LP";
 }
 public void UpdateShieldText()
 {
@@ -108,25 +128,9 @@ public void ResetCombatEffects()
     shieldWeakBlockPercent = 0;
     shieldStrongBlockPercent = 0;
 
+    UpdateManaText();
     UpdatePowerTexts();
     UpdateShieldText();
-}
-
-public void SetCurrentCard(string cardName)
-{
-    Debug.Log("SetCurrentCard: " + cardName);
-
-    if (currentCardText == null)
-    {
-        Debug.LogError("currentCardText ist NULL!");
-        return;
-    }
-
-    currentCardText.text = "Aktuelle Karte: " + cardName;
-
-    Debug.Log("Text erfolgreich gesetzt.");
-
-    
 }
 
 public void TakeEnemyAttack(int damage, bool isStrongAttack)
@@ -174,7 +178,7 @@ public void TakeDamage(int damage)
         currentLife = 0;
     }
 
-    lifeBar.value = currentLife;
+    UpdateHealthDisplay();
 
     if (currentLife == 0 && BattleManager.Instance != null)
         BattleManager.Instance.EndBattle(BattleManager.BattleState.Lost);

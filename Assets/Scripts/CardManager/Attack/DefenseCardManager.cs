@@ -74,6 +74,13 @@ public class DefenseCardManager : MonoBehaviour
         Player.Instance.UpdateManaText();
         Player.Instance.UpdateShieldText();
 
+        if (AttackCardManager.Instance != null)
+        {
+            AttackCardManager.Instance.UpdateCardInfo(card.name, "Verteidigung",
+                "Block schwach: " + card.weakBlockPercent + " %" +
+                "\nBlock stark: " + card.strongBlockPercent + " %", card.manaCost);
+        }
+
         Debug.Log("Schild aktiviert: " + card.name +
             ". Blockierung schwacher Angriffe: " + card.weakBlockPercent +
             " %, starker Angriffe: " + card.strongBlockPercent +

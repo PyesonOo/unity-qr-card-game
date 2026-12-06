@@ -17,6 +17,7 @@ public class Enemy : MonoBehaviour
     private bool hasEnteredRageMode = false;
 
     public Slider lifeBar;
+    public TMP_Text enemyHealthValueText;
     public TMP_Text enemyNameText;
 
     private void Awake()
@@ -28,13 +29,24 @@ public class Enemy : MonoBehaviour
     {
         currentLife = maxLife;
 
-        lifeBar.maxValue = maxLife;
-        lifeBar.value = currentLife;
+        UpdateHealthDisplay();
 
         enemyNameText.text = "Trainingspuppe";
 
         
     }
+
+public void UpdateHealthDisplay()
+{
+    if (lifeBar != null)
+    {
+        lifeBar.maxValue = maxLife;
+        lifeBar.value = currentLife;
+    }
+
+    if (enemyHealthValueText != null)
+        enemyHealthValueText.text = currentLife + " / " + maxLife + " LP";
+}
 
 public void TakeDamage(int damage)
 {
@@ -53,7 +65,7 @@ public void TakeDamage(int damage)
         currentLife = 0;
     }
 
-    lifeBar.value = currentLife;
+    UpdateHealthDisplay();
 
     if (currentLife > 0)
     {

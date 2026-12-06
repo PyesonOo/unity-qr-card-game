@@ -15,6 +15,18 @@ public class QRScanner : MonoBehaviour
     private float noCardTime = 0f;
     private bool hasStarted;
 
+    // Presentation cache only; decoding always uses the original camera pixels.
+    private WebCamTexture layoutTexture;
+    private RectTransform layoutImage;
+    private RectTransform layoutViewport;
+    private Vector2 layoutViewportSize;
+    private int layoutWidth;
+    private int layoutHeight;
+    private int layoutRotation;
+    private bool layoutMirrored;
+    private bool hasCameraFrame;
+    private bool hasCameraLayout;
+
     void Start()
     {
         Debug.Log("Start wurde aufgerufen");
@@ -84,11 +96,6 @@ public class QRScanner : MonoBehaviour
 
         cameraView.texture = camTexture;
 
-        cameraView.rectTransform.anchorMin = Vector2.zero;
-        cameraView.rectTransform.anchorMax = Vector2.one;
-        cameraView.rectTransform.offsetMin = Vector2.zero;
-        cameraView.rectTransform.offsetMax = Vector2.zero;
-
         camTexture.Play();
 
 
@@ -151,6 +158,78 @@ public class QRScanner : MonoBehaviour
         ReleaseCamera();
     }
 
+    private void LateUpdate()
+    {
+        UpdateCameraPresentation();
+    }
+
+    private void UpdateCameraPresentation()
+    {
+        if (camTexture == null || cameraView == null || !camTexture.isPlaying)
+            return;
+
+        if (layoutTexture != camTexture)
+        {
+            layoutTexture = camTexture;
+            hasCameraFrame = false;
+            hasCameraLayout = false;
+        }
+
+        // Some Android devices initially report a placeholder size (e.g. 16x16).
+        // Wait for real image data before using dimensions or orientation metadata.
+        int width = camTexture.width;
+        int height = camTexture.height;
+        if (width <= 16 || height <= 16)
+            return;
+        if (!hasCameraFrame && !camTexture.didUpdateThisFrame)
+            return;
+        hasCameraFrame = true;
+
+        RectTransform image = cameraView.rectTransform;
+        RectTransform viewport = image.parent as RectTransform;
+        if (viewport == null)
+            return;
+
+        Vector2 viewportSize = viewport.rect.size;
+        if (viewportSize.x <= 0f || viewportSize.y <= 0f)
+            return;
+
+        int rotation = ((camTexture.videoRotationAngle % 360) + 360) % 360;
+        bool mirrored = camTexture.videoVerticallyMirrored;
+        if (hasCameraLayout && layoutImage == image && layoutViewport == viewport &&
+            layoutViewportSize.Equals(viewportSize) && layoutWidth == width &&
+            layoutHeight == height && layoutRotation == rotation && layoutMirrored == mirrored)
+            return;
+
+        // Fit the rotated bounding box. At 90/270 degrees width and height swap.
+        float radians = rotation * Mathf.Deg2Rad;
+        float cos = Mathf.Abs(Mathf.Cos(radians));
+        float sin = Mathf.Abs(Mathf.Sin(radians));
+        float rotatedWidth = width * cos + height * sin;
+        float rotatedHeight = width * sin + height * cos;
+        float scale = Mathf.Min(viewportSize.x / rotatedWidth, viewportSize.y / rotatedHeight);
+
+        image.anchorMin = new Vector2(0.5f, 0.5f);
+        image.anchorMax = new Vector2(0.5f, 0.5f);
+        image.pivot = new Vector2(0.5f, 0.5f);
+        image.anchoredPosition3D = Vector3.zero;
+        image.localScale = Vector3.one;
+        image.localEulerAngles = new Vector3(0f, 0f, -rotation);
+        image.sizeDelta = new Vector2(width * scale, height * scale);
+
+        // Flip texture coordinates before rotation, without touching decoder input.
+        cameraView.uvRect = mirrored ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f);
+
+        layoutImage = image;
+        layoutViewport = viewport;
+        layoutViewportSize = viewportSize;
+        layoutWidth = width;
+        layoutHeight = height;
+        layoutRotation = rotation;
+        layoutMirrored = mirrored;
+        hasCameraLayout = true;
+    }
+
     void Update()
     {
         // Abhängigkeiten können während der Initialisierung vorübergehend fehlen.
@@ -171,9 +250,6 @@ public class QRScanner : MonoBehaviour
         qrText.text = "Kamera: " +
               camTexture.width + "x" +
               camTexture.height;
-
-        cameraView.rectTransform.localEulerAngles =
-            new Vector3(0, 0, -camTexture.videoRotationAngle);
 
         try
         {
